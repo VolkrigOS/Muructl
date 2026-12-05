@@ -160,6 +160,32 @@ static int stop_service(const char *name)
     return 1;
 }
 
+static void status_service(const char *name, char *response, size_t size)
+{
+    for (size_t i = 0; i < SERVICES_MAX; i++) {
+        if (services[i].name && strcmp(services[i].name, name) == 0) {
+            snprintf(response, size, "running %s (PID %ld)\n",
+                name, (long)services[i].pid);
+            return;
+        }
+    }
+
+    snprintf(response, size, "died %s\n", name);
+}
+
+static void stapid_service(pid_t pid, char *response, size_t size)
+{
+    for (size_t i = 0; i < SERVICES_MAX; i++) {
+        if (services[i].name && services[i].pid == pid) {
+            snprintf(response, size, "running %s (PID %ld)\n",
+                services[i].name, (long)services[i].pid);
+            return;
+        }
+    }
+
+    snprintf(response, size, "no service found for PID %ld\n", (long)pid);
+}
+
 static int restart_service(const char *name, pid_t *pid)
 {
     struct service *service = NULL;
@@ -214,8 +240,7 @@ static void handle_client(int client)
     {
         if (start_service(name, &pid) == 0)
             snprintf(response, sizeof(response), "started %s (PID %ld)\n", name, (long)pid);
-        else
-            snprintf(response, sizeof(response), "failed to start %s\n", name);
+        else snprintf(response, sizeof(response), "failed to start %s\n", name);
     }
     else if (sscanf(request, "stop %63s", name) == 1 && strncmp(request, "stop ", 5) == 0)
     {
@@ -250,6 +275,8 @@ static void handle_client(int client)
         }
         if (used == 0) snprintf(response, sizeof(response), "No services running\n");
     }
+    else if (sscanf(request, "status %63s", name) == 1 && strncmp(request, "status ", 5) == 0) status_service(name, response, sizeof(response));
+    else if (sscanf(request, "stapid %ld", &rpid) == 1 && strncmp(request, "stapid ", 7) == 0 && rpid > 0) stapid_service((pid_t)rpid, response, sizeof(response));
     else
         snprintf(response, sizeof(response), "invalid command\n");
 

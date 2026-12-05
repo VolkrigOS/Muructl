@@ -101,6 +101,20 @@ int s_list(void)
     return send_command("list");
 }
 
+int s_status(const char *service, int p)
+{
+    char command[4096];
+    int n;
+
+    n = snprintf(command, sizeof(command), p ? "stapid %s\n" : "status %s\n", service);
+    if (n < 0 || (size_t)n >= sizeof(command)) {
+        fprintf(stderr, "muructl: command too long\n");
+        return 1;
+    }
+
+    return send_command(command);
+}
+
 int s_stop(const char *service, int p)
 {
     char command[4096];
@@ -170,6 +184,22 @@ int main(int argc, char **argv)
 
     if (strcmp(command, "restart") == 0 && argc == 3)
         return s_restart(argv[2]);
+
+    if (strcmp(command, "status") == 0 && argc == 3)
+        return s_status(argv[2], 0);
+
+    if (strcmp(command, "status") == 0 && argc == 4 && strcmp(argv[2], "-p") == 0) {
+        char *end;
+        long pid;
+
+        errno = 0;
+        pid = strtol(argv[3], &end, 10);
+        if (errno != 0 || *argv[3] == '\0' || *end != '\0' || pid <= 0) {
+            fprintf(stderr, "muructl: invalid PID: %s\n", argv[3]);
+            return 1;
+        }
+        return s_status(argv[3], 1);
+    }
 
     if (strcmp(command, "list") == 0)
         return s_list();
